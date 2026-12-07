@@ -28,7 +28,7 @@ An [Ember Labs](https://ember-labs.org/) prototype. Ember Labs tools are experim
 Manually, from the "Wordpress Data Pull - Insights" Google Sheet (not published to the web):
 
 1. Download Sheet5 as CSV and save it as `data/reports.csv`; download Sheet7 as CSV and save it as `data/charts.csv` (File > Download > Comma-separated values, once per tab).
-2. Delete the `Google Drive Link` column from `reports.csv` (internal links; the build does not use it). Do not add Sheet8 (funders).
+2. Delete the `Google Drive Link` column from `reports.csv` (internal links; the build does not use it). Do not add Sheet8.
 3. Run `python3 scripts/build.py` to regenerate `index.html` and `data.json`, then commit and push.
 
 The workflow then renders images for any new charts and redeploys. To re-render every image (for example after charts were edited in Flourish), run the workflow from the Actions tab with "Re-render every chart image" ticked. The only manual corrections live in `OVERRIDES` in `scripts/build.py`.
