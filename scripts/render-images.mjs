@@ -43,35 +43,22 @@ async function render(c) {
       last = h;
     }
     await page.waitForTimeout(1500); // animations and fonts
-    // Ember's licence does not require the "Made with Flourish" strip: remove it inside the frame and shrink to fit
-    const chart = page.frames().find(f => /flo\.uri\.sh|flourish\.studio/.test(f.url()));
-    let info = { removed: 0, h: 0, err: chart ? '' : 'no chart frame among ' + page.frames().map(f => f.url()).join(' ') };
-    if (chart) {
-      info = await chart.evaluate(() => {
-        const bodyBottom = document.body.getBoundingClientRect().bottom;
-        let removed = 0;
-        // any element whose own text says "Made with Flourish" (anchors, spans, shadow-free)
-        const hits = [...document.querySelectorAll('body *')].filter(e => /made with flourish/i.test(e.textContent || '') && ![...e.children].some(k => /made with flourish/i.test(k.textContent || '')));
-        for (const hit of hits) {
-          let el = hit;
-          while (el.parentElement && el.parentElement !== document.body && (el.parentElement.innerText || '').trim().length < 80) el = el.parentElement;
-          el.remove(); removed++;
-        }
-        // anything named "credit" sitting at the foot of the page
-        for (const e of document.querySelectorAll('[class*="credit" i], [id*="credit" i]')) {
-          if (bodyBottom - e.getBoundingClientRect().top < 80) { e.remove(); removed++; }
-        }
-        const h = Math.ceil(Math.max(0, ...[...document.body.children].map(e => e.getBoundingClientRect().bottom)));
-        return { removed, h, tail: removed ? '' : document.body.innerHTML.slice(-600) };
-      }).catch(e => ({ removed: 0, h: 0, err: String(e) }));
-      if (info.h > 50) { await iframe.evaluate((el, h) => { el.style.height = h + 'px'; }, info.h); await page.waitForTimeout(300); }
-    }
-    if (info.err) console.log('    credit: error', info.err);
-    else if (!info.removed) console.log('    credit: not found; page tail:', info.tail.replace(/\s+/g, ' '));
     const full = path.join(outDir, c.img);
     await page.locator('#wrap').screenshot({ path: full, type: 'png' });
+    // Ember's licence does not require the "Made with Flourish" strip, a 25px white band under every chart.
+    // Crop it, but only when the band is actually there (near-white, no blue tint), so a chart is never cut.
+    const STRIP = 25 * SCALE;
+    const meta = await sharp(full).metadata();
+    const band = await sharp(full).extract({ left: 0, top: meta.height - STRIP, width: meta.width, height: STRIP }).raw().toBuffer({ resolveWithObject: true });
+    let sum = [0, 0, 0], n = band.info.width * band.info.height;
+    for (let k = 0; k < band.data.length; k += band.info.channels) { sum[0] += band.data[k]; sum[1] += band.data[k + 1]; sum[2] += band.data[k + 2]; }
+    const avg = sum.map(v => v / n), whiteBand = avg.every(v => v >= 232) && Math.abs(avg[2] - avg[0]) < 3;
+    if (whiteBand) {
+      const cropped = await sharp(full).extract({ left: 0, top: 0, width: meta.width, height: meta.height - STRIP }).png().toBuffer();
+      fs.writeFileSync(full, cropped);
+    }
     await sharp(full).resize({ width: THUMB }).png().toFile(path.join(outDir, 'thumb', c.img));
-    console.log('ok ', c.id, c.img, info.removed ? '(credit removed)' : '');
+    console.log('ok ', c.id, c.img, whiteBand ? '(strip cropped)' : '(no strip found)');
   } catch (e) {
     failed.push(c.id); console.log('FAIL', c.id, e.message.split('\n')[0]);
   } finally { await page.close(); }
