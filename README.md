@@ -1,54 +1,13 @@
-# {{TOOL_NAME}}
+# Scripts
 
-{{ONE_LINE_DESCRIPTION}}
+Put any scripts that fetch or process data here, with a line below on what each one does and how to run it.
 
-An [Ember Labs](https://ember-labs.org/) prototype. Ember Labs tools are experimental and are not Ember's main data products.
+If a script needs a login or API key, read it from an environment variable or GitHub secret. Never write it into the script.
 
-## Owner
+Automated collection must follow the datasets section of Ember's AI policy: use APIs designed for automation, never automate a username and password login, never use proxies for government sites, and never get around captchas or geo-restrictions.
 
-| Role | Person |
-| :-- | :-- |
-| Owner | {{OWNER_NAME}} ({{OWNER_EMAIL}}) |
-| Backup | {{BACKUP_NAME}} ({{BACKUP_EMAIL}}) |
-| Team | {{TEAM}} |
-
-## What's in this repo
-
-| Folder or file | What goes there |
-| :-- | :-- |
-| `index.html` | The tool itself |
-| `data/` | Pre-built data files the tool reads, plus `data/README.md` listing each source and its licence |
-| `scripts/` | Any scripts that fetch or process data |
-| `METHODOLOGY.md` | Sources, method, assumptions and the AI disclosure. Linked from inside the tool |
-
-## Updating the data
-
-{{HOW_TO_UPDATE_DATA}}
-
-## Publishing with GitHub Pages
-
-This repo includes a workflow that publishes the tool with GitHub Pages every time you push changes to `main`. GitHub Pages must be turned on for the repo before it works. Check with the Product Manager before turning it on.
-
-To turn on GitHub Pages:
-
-1. In this repo on GitHub, click **Settings**.
-2. In the left-hand menu, click **Pages**.
-3. Under **Build and deployment**, set **Source** to **GitHub Actions**.
-4. Push a change to `main`, or go to the **Actions** tab, select **Deploy to GitHub Pages** and click **Run workflow**.
-5. When the workflow has finished (a green tick in the **Actions** tab), your tool's address appears at the top of the **Pages** settings. It will look like `https://<organisation>.github.io/<repo-name>/`.
-
-If the workflow fails with a Pages error, check that step 3 is done and that the repo's visibility allows GitHub Pages.
-
-## Before you submit to Ember Labs
-
-1. Fill in `METHODOLOGY.md` and `data/README.md`.
-2. Check the tool works on a phone and inside the Ember Labs page.
-3. Turn on GitHub Pages (see above) and check the published version works.
-4. Run the AI policy skill and fix anything marked "must fix".
-5. Ask the Product Manager to review.
-
-## Rules worth remembering
-
-- Never put passwords, API keys or tokens in this repo. Store them as GitHub repository secrets.
-- Don't collect personal information in the tool.
-- Don't make analytical claims (findings or conclusions presented as Ember's view). Publish analysis through Ember's main website instead.
+| Script | What it does | How to run it |
+| :-- | :-- | :-- |
+| `build.py` | Builds `index.html` and `data.json` from `data/reports.csv` and `data/charts.csv` | `python3 scripts/build.py` (needs `pip install pandas`) |
+| `render-images.mjs` | Screenshots each chart's Flourish embed into `images/` (full and thumbnail); skips charts already rendered unless `--full` | `npm install && npx playwright install chromium`, then `node scripts/render-images.mjs data.json images` |
+| `template.html` | The page template `build.py` fills with the chart data | not run directly |
