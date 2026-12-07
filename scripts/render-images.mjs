@@ -8,12 +8,21 @@ import path from 'node:path';
 
 const [dataPath, outDir, flag] = process.argv.slice(2);
 const FULL = flag === '--full';
-const WIDTH = 900, SCALE = 2, THUMB = 450, CONCURRENCY = 4;
+const WIDTH = 900, SCALE = 2, THUMB = 900, CONCURRENCY = 4;
 const charts = JSON.parse(fs.readFileSync(dataPath, 'utf8')).filter(c => !c.nodl);
 fs.mkdirSync(path.join(outDir, 'thumb'), { recursive: true });
 
 const todo = charts.filter(c => FULL || !fs.existsSync(path.join(outDir, c.img)));
 console.log(`${charts.length} charts, ${todo.length} to render`);
+
+// Thumbnails are derived from the full images, so (re)make any that are missing or the wrong width
+for (const c of charts.filter(c => !todo.includes(c))) {
+  const full = path.join(outDir, c.img), th = path.join(outDir, 'thumb', c.img);
+  if (!fs.existsSync(full)) continue;
+  let ok = false;
+  try { ok = (await sharp(th).metadata()).width === THUMB; } catch (e) {}
+  if (!ok) { await sharp(full).resize({ width: THUMB }).png().toFile(th); console.log('thumb', c.id); }
+}
 
 const browser = await chromium.launch();
 const failed = [];
@@ -34,6 +43,20 @@ async function render(c) {
       last = h;
     }
     await page.waitForTimeout(1500); // animations and fonts
+    // Ember's licence does not require the "Made with Flourish" strip: remove it inside the frame and shrink to fit
+    const chart = page.frames().find(f => /flo\.uri\.sh|flourish\.studio/.test(f.url()));
+    if (chart) {
+      const h = await chart.evaluate(() => {
+        const a = [...document.querySelectorAll('a')].find(a => /made with flourish/i.test(a.textContent));
+        if (a) {
+          let el = a;
+          while (el.parentElement && el.parentElement !== document.body && el.parentElement.innerText.trim().length < 80) el = el.parentElement;
+          el.remove();
+        }
+        return Math.ceil(Math.max(0, ...[...document.body.children].map(e => e.getBoundingClientRect().bottom)));
+      }).catch(() => 0);
+      if (h > 50) { await iframe.evaluate((el, h) => { el.style.height = h + 'px'; }, h); await page.waitForTimeout(300); }
+    }
     const full = path.join(outDir, c.img);
     await page.locator('#wrap').screenshot({ path: full, type: 'png' });
     await sharp(full).resize({ width: THUMB }).png().toFile(path.join(outDir, 'thumb', c.img));
