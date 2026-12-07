@@ -1,11 +1,16 @@
 # Publishes the tool with GitHub Pages whenever changes are pushed to main.
-# Check with the Product Manager whether this repo should use GitHub Pages before enabling it.
+# Also renders the chart images (never committed) before deploying.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_render:
+        description: "Re-render every chart image (otherwise only charts with no image yet)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,9 +29,39 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas
+      - name: Build the page from data/
+        run: python3 scripts/build.py
+
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+
+      # Rendered images are kept between runs in the Actions cache, never committed.
+      - name: Restore rendered images
+        if: ${{ !inputs.full_render }}
+        uses: actions/cache/restore@v4
+        with:
+          path: images
+          key: chart-images-${{ github.run_id }}
+          restore-keys: chart-images-
+      - name: Render chart images
+        run: node scripts/render-images.mjs data.json images ${{ inputs.full_render && '--full' || '' }}
+      - name: Save rendered images
+        uses: actions/cache/save@v4
+        with:
+          path: images
+          key: chart-images-${{ github.run_id }}
+
+      - name: Stage the site
+        run: mkdir _site && cp index.html data.json _site/ && cp -r images _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
