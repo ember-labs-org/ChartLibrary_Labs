@@ -9,8 +9,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
-<script>window.Flourish = { disable_autoload: true };</script>
-<script src="https://public.flourish.studio/resources/embed.js"></script>
 <style>
 /* Ember Labs tokens (dark only), taken from the Labs overlay stylesheet used by published Labs tools */
 :root{
@@ -116,9 +114,10 @@ dialog::backdrop{background:rgba(25,34,56,.82)}
 .dhead p{margin:6px 0 0;font-size:13.5px;color:var(--el-muted)}
 .x{flex:none;font:inherit;font-size:13px;font-weight:600;background:none;color:var(--text);border:2px solid #fff;padding:6px 14px;cursor:pointer}
 .x:hover{border-color:var(--el-yellow)}
-.frame{background:#fff;margin:0 22px;min-height:120px}
-.frame .flourish-embed{width:100%}
-.frame iframe{display:block;width:100%;border:0}
+.frame{background:#fff;margin:0 22px;position:relative;min-height:120px;height:min(62vh,640px);overflow:hidden}
+.frame img{display:block;width:100%;height:100%;object-fit:contain;object-position:top}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;opacity:0;transition:opacity .2s}
+.frame iframe.on{opacity:1}
 .dfoot{padding:16px 22px 22px;font-size:13px}
 .dfoot dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}
 .dfoot dt{color:var(--el-muted)}
@@ -390,19 +389,27 @@ function open(c, push){
   const dl = $('vdl'); dl.href = IMG + c.img; dl.download = c.img; dl.style.display = c.nodl ? 'none' : ''; $('vlic').style.display = c.nodl ? 'none' : '';
   $('vcopy').textContent = 'Copy link to this chart'; $('vembed').textContent = 'Copy embed code';
   // Flourish's own embed script sizes the frame to the chart
-  const f = $('vf'); f.textContent = '';
-  const d = document.createElement('div'); d.className = 'flourish-embed flourish-chart'; d.dataset.src = 'visualisation/' + c.id; f.append(d);
-  if (window.Flourish && typeof Flourish.loadEmbed === 'function') Flourish.loadEmbed(d);
-  else { // embed script blocked or not loaded: plain iframe, fixed height
-    const fr = document.createElement('iframe'); fr.src = 'https://flo.uri.sh/visualisation/' + c.id + '/embed'; fr.title = c.t || 'Chart';
-    fr.style.height = 'min(62vh, 640px)'; d.append(fr);
-  }
+  // Image first (instant), then the live Flourish chart on top once it has loaded
+  const f = $('vf'); f.textContent = ''; f.style.height = '';
+  const im = document.createElement('img'); im.alt = ''; im.src = IMG + c.img;
+  im.onload = () => { if (current === c && !f.dataset.sized) f.style.height = Math.round(f.clientWidth * im.naturalHeight / im.naturalWidth) + 'px'; };
+  im.onerror = () => im.remove();
+  const fr = document.createElement('iframe'); fr.src = 'https://flo.uri.sh/visualisation/' + c.id + '/embed'; fr.title = c.t || 'Chart';
+  fr.addEventListener('load', () => setTimeout(() => fr.classList.add('on'), 400));
+  f.append(im, fr); delete f.dataset.sized;
   const vd = $('vdata'); vd.textContent = ''; vd.style.display = c.ds.length ? '' : 'none';
   if (c.ds.length) { const l = document.createElement('span'); l.textContent = 'Ember data source'; vd.append(l, ...dataLinks(c)); }
   if (!view.open) { view.showModal(); view.scrollTop = 0; }
   if (push) try { history.pushState({chart: c.id}, '', '#chart-' + c.id); } catch (e) {}
 }
 grid.addEventListener('click', e => { const b = e.target.closest('.open'); if (b) open(byId.get(b.dataset.id), true); });
+/* Flourish graphics post their height to the parent page; use it to size the frame */
+window.addEventListener('message', e => {
+  if (!/flo\.uri\.sh|flourish\.studio/.test(e.origin) || !current) return;
+  let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
+  const h = d && (d.height ?? (d.data && d.data.height));
+  if (typeof h === 'number' && h > 50) { const f = $('vf'); f.style.height = Math.ceil(h) + 'px'; f.dataset.sized = 1; }
+});
 function requestClose(){ if (history.state && history.state.chart) history.back(); else view.close(); }
 $('vx').addEventListener('click', requestClose);
 view.addEventListener('click', e => { if (e.target === view) requestClose(); });
