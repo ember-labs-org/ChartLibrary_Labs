@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<script>window.Flourish = { disable_autoload: true };</script>
+<script src="https://public.flourish.studio/resources/embed.js"></script>
 <style>
 /* Ember Labs tokens (dark only), taken from the Labs overlay stylesheet used by published Labs tools */
 :root{
@@ -389,8 +391,12 @@ function open(c, push){
   $('vcopy').textContent = 'Copy link to this chart'; $('vembed').textContent = 'Copy embed code';
   // Flourish's own embed script sizes the frame to the chart
   const f = $('vf'); f.textContent = '';
-  const d = document.createElement('div'); d.className = 'flourish-embed flourish-chart'; d.dataset.src = 'visualisation/' + c.id;
-  const sc = document.createElement('script'); sc.src = EMBED_JS; d.append(sc); f.append(d);
+  const d = document.createElement('div'); d.className = 'flourish-embed flourish-chart'; d.dataset.src = 'visualisation/' + c.id; f.append(d);
+  if (window.Flourish && typeof Flourish.loadEmbed === 'function') Flourish.loadEmbed(d);
+  else { // embed script blocked or not loaded: plain iframe, fixed height
+    const fr = document.createElement('iframe'); fr.src = 'https://flo.uri.sh/visualisation/' + c.id + '/embed'; fr.title = c.t || 'Chart';
+    fr.style.height = 'min(62vh, 640px)'; d.append(fr);
+  }
   const vd = $('vdata'); vd.textContent = ''; vd.style.display = c.ds.length ? '' : 'none';
   if (c.ds.length) { const l = document.createElement('span'); l.textContent = 'Ember data source'; vd.append(l, ...dataLinks(c)); }
   if (!view.open) { view.showModal(); view.scrollTop = 0; }
